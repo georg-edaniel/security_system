@@ -1,0 +1,100 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Connexion - Smart Security{% endblock %}
+{% block header_title %}Connexion{% endblock %}
+{% block header_subtitle %}Identifiez-vous pour accéder au système de sécurité{% endblock %}
+{% block header_actions %}{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:center;align-items:center;min-height:55vh;">
+  <div class="card" style="max-width:380px;width:100%;">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Connexion</div>
+        <div class="card-subtitle">Utilisez vos identifiants Django (superuser ou utilisateur).</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <form id="login-form">
+        <label class="small">Nom d'utilisateur</label>
+        <input class="input" type="text" id="username" placeholder="admin" required>
+
+        <div style="height:8px;"></div>
+
+        <label class="small">Mot de passe</label>
+        <input class="input" type="password" id="password" placeholder="••••••••" required>
+
+        <div style="height:10px;"></div>
+
+        <button type="submit" class="btn" style="width:100%;">Se connecter</button>
+
+        <p id="login-error" class="small" style="color:var(--danger);margin-top:10px;display:none;">
+          Identifiants invalides ou serveur injoignable.
+        </p>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+  // Si un token existe, on vérifie d'abord s'il est encore valide avant de rediriger
+  (function() {
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+
+    fetch('/api/me/', {
+      headers: {
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json'
+      }
+    }).then(resp => {
+      if (resp.ok) {
+        // Token valide → on va directement au dashboard
+        window.location.href = '/dashboard/';
+      } else if (resp.status === 401) {
+        // Token invalide → on le supprime, l'utilisateur reste sur la page login
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+      }
+    }).catch(() => {
+      // Problème réseau → on ne fait rien, on reste sur la page login
+    });
+  })();
+
+  const form = document.getElementById('login-form');
+  const errorEl = document.getElementById('login-error');
+
+  form.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    errorEl.style.display = 'none';
+
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value.trim();
+
+    try {
+      const resp = await fetch('/api/token/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      if (!resp.ok) {
+        errorEl.style.display = 'block';
+        return;
+      }
+
+      const data = await resp.json();
+      localStorage.setItem('access_token', data.access);
+      localStorage.setItem('refresh_token', data.refresh);
+      window.location.href = '/dashboard/';
+    } catch (err) {
+      console.error(err);
+      errorEl.textContent = 'Erreur de connexion au serveur.';
+      errorEl.style.display = 'block';
+    }
+  });
+</script>
+{% endblock %}

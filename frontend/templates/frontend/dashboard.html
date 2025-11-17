@@ -1,0 +1,772 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Dashboard - Smart Security{% endblock %}
+{% block header_title %}Centre de contrôle{% endblock %}
+{% block header_subtitle %}Surveillez en un clin d'œil l'état de votre système de sécurité intelligent{% endblock %}
+{% block header_actions %}
+<div class="header-actions">
+  <button class="btn-action btn-devices" onclick="window.location.href='/devices/'">
+    <span class="btn-icon">🔧</span>
+    <span class="btn-text">Gérer les devices</span>
+    <span class="btn-arrow">→</span>
+  </button>
+  <button class="btn-action btn-alerts" onclick="window.location.href='/alerts/'">
+    <span class="btn-icon">🚨</span>
+    <span class="btn-text">Voir toutes les alertes</span>
+    <span class="btn-arrow">→</span>
+  </button>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="grid" style="margin-bottom:20px; grid-template-columns: 1fr;">
+  <!-- Carte statut système -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Statut du système</div>
+        <div class="card-subtitle">Vue générale de la santé des capteurs et des alertes</div>
+      </div>
+      <div id="system-status-pill" class="badge badge-info">
+        <div class="status-indicator"></div>
+        Normal
+      </div>
+    </div>
+    <div class="card-body">
+      <div id="status-details" class="small">
+        Chargement des informations…
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- KPIs principaux -->
+<div class="grid" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Devices connectés</div>
+        <div class="card-subtitle">ESP32 enregistrés dans le système</div>
+      </div>
+      <div class="card-icon">📡</div>
+    </div>
+    <div class="card-body">
+      <div class="kpi-container">
+        <div class="kpi-value" id="kpi-devices">0</div>
+        <div class="kpi-label">Devices actifs / déclarés</div>
+      </div>
+      <div class="kpi-trend">
+        <div class="trend-indicator positive"></div>
+        <span class="small">Stable</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Alertes totales</div>
+        <div class="card-subtitle">Depuis le début du projet</div>
+      </div>
+      <div class="card-icon">🚨</div>
+    </div>
+    <div class="card-body">
+      <div class="kpi-container">
+        <div class="kpi-value" id="kpi-alerts">0</div>
+        <div class="kpi-label">Toutes catégories confondues</div>
+      </div>
+      <div class="kpi-trend">
+        <div class="trend-indicator neutral"></div>
+        <span class="small">Historique</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Alertes critiques</div>
+        <div class="card-subtitle">Niveau CRITIQUE</div>
+      </div>
+      <div class="card-icon">🔥</div>
+    </div>
+    <div class="card-body">
+      <div class="kpi-container">
+        <div class="kpi-value critical" id="kpi-critical">0</div>
+        <div class="kpi-label">Nécessitent une action immédiate</div>
+      </div>
+      <div class="kpi-trend">
+        <div class="trend-indicator negative"></div>
+        <span class="small">Urgent</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Alertes majeures</div>
+        <div class="card-subtitle">Niveau MAJOR</div>
+      </div>
+      <div class="card-icon">⚠️</div>
+    </div>
+    <div class="card-body">
+      <div class="kpi-container">
+        <div class="kpi-value warning" id="kpi-major">0</div>
+        <div class="kpi-label">Anomalies importantes</div>
+      </div>
+      <div class="kpi-trend">
+        <div class="trend-indicator negative"></div>
+        <span class="small">À surveiller</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Deux colonnes : devices + activité alertes -->
+<div class="grid">
+  <!-- Résumé devices -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Derniers devices enregistrés</div>
+        <div class="card-subtitle">Jusqu'à 5 derniers devices</div>
+      </div>
+      <button class="btn-card-action" onclick="window.location.href='/devices/'">
+        <span>Voir tout</span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M6 12L10 8L6 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="card-body">
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>Localisation</th>
+              <th>Actif</th>
+              <th>Dernier contact</th>
+            </tr>
+          </thead>
+          <tbody id="latest-devices-body">
+            <tr><td colspan="4" style="text-align: center; padding: 20px;">Chargement...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small" style="margin-top:12px; display: flex; align-items: center; gap: 8px;">
+        <span style="color: var(--accent);">💡</span>
+        Pour plus de détails : menu <strong>Devices</strong>.
+      </p>
+    </div>
+  </div>
+
+  <!-- Activité récente des alertes -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">Activité récente</div>
+        <div class="card-subtitle">3 dernières alertes reçues</div>
+      </div>
+      <button class="btn-card-action" onclick="window.location.href='/alerts/'">
+        <span>Voir tout</span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M6 12L10 8L6 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="card-body">
+      <div id="alerts-timeline" class="timeline">
+        <div class="timeline-loading">
+          <div class="loading-spinner"></div>
+          <p class="small">Chargement des alertes...</p>
+        </div>
+      </div>
+      <p class="small" style="margin-top:12px; display: flex; align-items: center; gap: 8px;">
+        <span style="color: var(--accent);">📧</span>
+        Les alertes critiques déclenchent également un email automatique.
+      </p>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Styles pour les boutons d'action de l'en-tête */
+  .header-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .btn-action {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-radius: 14px;
+    border: 1.5px solid;
+    background: rgba(15,23,42,0.7);
+    backdrop-filter: blur(10px);
+    color: var(--text);
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-action::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    transition: left 0.6s;
+  }
+
+  .btn-action:hover::before {
+    left: 100%;
+  }
+
+  .btn-devices {
+    border-color: rgba(96, 165, 250, 0.4);
+    background: linear-gradient(135deg, rgba(15,23,42,0.8), rgba(30,64,175,0.3));
+    box-shadow: 0 8px 25px rgba(37, 99, 235, 0.2);
+  }
+
+  .btn-devices:hover {
+    border-color: rgba(96, 165, 250, 0.8);
+    background: linear-gradient(135deg, rgba(15,23,42,0.9), rgba(30,64,175,0.5));
+    box-shadow: 0 12px 35px rgba(37, 99, 235, 0.4);
+    transform: translateY(-3px);
+  }
+
+  .btn-alerts {
+    border-color: rgba(248, 113, 113, 0.4);
+    background: linear-gradient(135deg, rgba(15,23,42,0.8), rgba(220, 38, 38, 0.3));
+    box-shadow: 0 8px 25px rgba(239, 68, 68, 0.2);
+  }
+
+  .btn-alerts:hover {
+    border-color: rgba(248, 113, 113, 0.8);
+    background: linear-gradient(135deg, rgba(15,23,42,0.9), rgba(220, 38, 38, 0.5));
+    box-shadow: 0 12px 35px rgba(239, 68, 68, 0.4);
+    transform: translateY(-3px);
+  }
+
+  .btn-icon {
+    font-size: 1.1rem;
+    transition: transform 0.3s ease;
+  }
+
+  .btn-action:hover .btn-icon {
+    transform: scale(1.2) rotate(5deg);
+  }
+
+  .btn-text {
+    white-space: nowrap;
+    font-weight: 600;
+  }
+
+  .btn-arrow {
+    font-size: 1.1rem;
+    transition: transform 0.3s ease;
+  }
+
+  .btn-action:hover .btn-arrow {
+    transform: translateX(4px);
+  }
+
+  /* Boutons d'action dans les cartes */
+  .btn-card-action {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(148,163,184,0.3);
+    background: rgba(15,23,42,0.6);
+    color: var(--text);
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .btn-card-action:hover {
+    background: rgba(15,23,42,0.9);
+    border-color: rgba(59,130,246,0.6);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+
+  .btn-card-action svg {
+    transition: transform 0.3s ease;
+  }
+
+  .btn-card-action:hover svg {
+    transform: translateX(2px);
+  }
+
+  /* Styles spécifiques au dashboard */
+  .status-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    margin-right: 6px;
+    display: inline-block;
+    animation: pulse 2s infinite;
+  }
+
+  .card-icon {
+    font-size: 1.5rem;
+    opacity: 0.8;
+    transition: transform 0.3s ease;
+  }
+
+  .card:hover .card-icon {
+    transform: scale(1.1);
+  }
+
+  .kpi-container {
+    margin-bottom: 8px;
+  }
+
+  .kpi-value {
+    font-size: 2.5rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+    background: linear-gradient(135deg, #e5e7eb, #93c5fd);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .kpi-value.critical {
+    background: linear-gradient(135deg, #fecaca, #ef4444);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .kpi-value.warning {
+    background: linear-gradient(135deg, #fde68a, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .kpi-label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+
+  .kpi-trend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .trend-indicator {
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+  }
+
+  .trend-indicator.positive {
+    border-bottom: 8px solid var(--success);
+  }
+
+  .trend-indicator.negative {
+    border-top: 8px solid var(--danger);
+  }
+
+  .trend-indicator.neutral {
+    border-left: 8px solid var(--muted);
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+  }
+
+  .timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .timeline-item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(15,23,42,0.5);
+    transition: all 0.3s ease;
+    border: 1px solid transparent;
+  }
+
+  .timeline-item:hover {
+    background: rgba(15,23,42,0.8);
+    border-color: rgba(59,130,246,0.3);
+    transform: translateY(-2px);
+  }
+
+  .timeline-marker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .timeline-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid;
+  }
+
+  .timeline-dot.critical {
+    background: rgba(239,68,68,0.2);
+    border-color: #ef4444;
+    box-shadow: 0 0 8px rgba(239,68,68,0.4);
+  }
+
+  .timeline-dot.major {
+    background: rgba(245,158,11,0.2);
+    border-color: #f59e0b;
+    box-shadow: 0 0 8px rgba(245,158,11,0.4);
+  }
+
+  .timeline-dot.warning {
+    background: rgba(56,189,248,0.2);
+    border-color: #38bdf8;
+    box-shadow: 0 0 8px rgba(56,189,248,0.4);
+  }
+
+  .timeline-dot.info {
+    background: rgba(34,197,94,0.2);
+    border-color: #22c55e;
+    box-shadow: 0 0 8px rgba(34,197,94,0.4);
+  }
+
+  .timeline-line {
+    width: 2px;
+    flex: 1;
+    background: linear-gradient(to bottom, rgba(59,130,246,0.5), transparent);
+    margin: 4px 0;
+  }
+
+  .timeline-content {
+    flex: 1;
+  }
+
+  .timeline-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 6px;
+  }
+
+  .timeline-title {
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .timeline-time {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .timeline-message {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .timeline-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 20px;
+    color: var(--muted);
+  }
+
+  .loading-spinner {
+    width: 24px;
+    height: 24px;
+    border: 2px solid rgba(59,130,246,0.3);
+    border-top: 2px solid var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+  }
+
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  /* Améliorations responsive */
+  @media (max-width: 768px) {
+    .header-actions {
+      flex-direction: column;
+      width: 100%;
+    }
+    
+    .btn-action {
+      width: 100%;
+      justify-content: center;
+    }
+    
+    .kpi-value {
+      font-size: 2rem;
+    }
+    
+    .timeline-header {
+      flex-direction: column;
+      gap: 4px;
+    }
+    
+    .timeline-time {
+      align-self: flex-start;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+  const API_BASE = '/api';
+
+  function getToken() {
+    return localStorage.getItem('access_token');
+  }
+
+  async function apiGet(url) {
+    const token = getToken();
+    if (!token) {
+      window.location.href = '/login/';
+      return;
+    }
+    const resp = await fetch(url, {
+      headers: {
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json'
+      }
+    });
+    if (resp.status === 401) {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      window.location.href = '/login/';
+      return;
+    }
+    return resp.json();
+  }
+
+  function levelBadge(level) {
+    switch (level) {
+      case 'critical': return '<span class="badge badge-critical">Critique</span>';
+      case 'major': return '<span class="badge badge-major">Majeur</span>';
+      case 'warning': return '<span class="badge badge-warning">Avert.</span>';
+      default: return '<span class="badge badge-info">Info</span>';
+    }
+  }
+
+  // Met à jour le statut système (texte + badge)
+  function updateSystemStatus(nbAlerts, nbCritical, nbMajor) {
+    const pill = document.getElementById('system-status-pill');
+    const statusIndicator = pill.querySelector('.status-indicator');
+    const details = document.getElementById('status-details');
+
+    if (nbCritical > 0) {
+      pill.className = 'badge badge-critical';
+      statusIndicator.style.background = 'var(--danger)';
+      pill.innerHTML = '<div class="status-indicator" style="animation: pulse 1s infinite;"></div>Attention critique';
+      details.innerHTML = `🚨 <strong>${nbCritical} alerte(s) CRITIQUE(S)</strong> en cours. Vérifiez immédiatement les locaux.`;
+    } else if (nbMajor > 0) {
+      pill.className = 'badge badge-major';
+      statusIndicator.style.background = 'var(--warning)';
+      pill.innerHTML = '<div class="status-indicator" style="animation: pulse 2s infinite;"></div>Risque élevé';
+      details.innerHTML = `⚠️ <strong>${nbMajor} alerte(s) majeure(s)</strong> sont présentes. Surveillez les événements récents.`;
+    } else if (nbAlerts > 0) {
+      pill.className = 'badge badge-warning';
+      statusIndicator.style.background = 'var(--accent)';
+      pill.innerHTML = '<div class="status-indicator"></div>Activité détectée';
+      details.innerHTML = `📊 Le système fonctionne normalement, mais <strong>${nbAlerts} alerte(s) non critique(s)</strong> ont été enregistrées.`;
+    } else {
+      pill.className = 'badge badge-info';
+      statusIndicator.style.background = 'var(--success)';
+      pill.innerHTML = '<div class="status-indicator"></div>Stable';
+      details.innerHTML = '✅ Aucune alerte détectée. Le système de sécurité fonctionne normalement.';
+    }
+  }
+
+  function renderLatestDevices(devices) {
+    const tbody = document.getElementById('latest-devices-body');
+    tbody.innerHTML = '';
+    
+    if (!devices || devices.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 20px;">Aucun device enregistré.</td></tr>';
+      return;
+    }
+    
+    devices.slice(-5).reverse().forEach(dev => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${dev.name}</strong></td>
+        <td>${dev.location || 'Non spécifié'}</td>
+        <td><span class="badge ${dev.is_active ? 'badge-info' : 'badge-warning'}">${dev.is_active ? 'Actif' : 'Inactif'}</span></td>
+        <td><span class="small">${dev.last_seen ? new Date(dev.last_seen).toLocaleString() : 'Jamais'}</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderAlertsTimeline(alerts) {
+    const container = document.getElementById('alerts-timeline');
+    container.innerHTML = '';
+
+    if (!alerts || alerts.length === 0) {
+      container.innerHTML = `
+        <div style="text-align: center; padding: 30px; color: var(--muted);">
+          <div style="font-size: 2rem; margin-bottom: 8px;">🎉</div>
+          <p class="small">Aucune alerte récente</p>
+          <p class="small" style="margin-top: 4px;">Tout fonctionne normalement</p>
+        </div>
+      `;
+      return;
+    }
+
+    const timeline = document.createElement('div');
+    timeline.className = 'timeline';
+
+    alerts.slice(0, 3).forEach(a => {
+      const item = document.createElement('div');
+      item.className = 'timeline-item';
+      
+      const marker = document.createElement('div');
+      marker.className = 'timeline-marker';
+      
+      const dot = document.createElement('div');
+      dot.className = `timeline-dot ${a.level}`;
+      
+      const line = document.createElement('div');
+      line.className = 'timeline-line';
+      
+      marker.appendChild(dot);
+      marker.appendChild(line);
+      
+      const content = document.createElement('div');
+      content.className = 'timeline-content';
+      
+      const header = document.createElement('div');
+      header.className = 'timeline-header';
+      
+      const title = document.createElement('div');
+      title.className = 'timeline-title';
+      title.innerHTML = `${a.device_name || ('Device #' + a.device)} • ${a.sensor_name || a.category}`;
+      
+      const time = document.createElement('div');
+      time.className = 'timeline-time';
+      time.textContent = a.created_at ? new Date(a.created_at).toLocaleString() : 'Date inconnue';
+      
+      header.appendChild(title);
+      header.appendChild(time);
+      
+      const message = document.createElement('div');
+      message.className = 'timeline-message';
+      message.innerHTML = `
+        ${levelBadge(a.level)}
+        <span style="margin-left: 8px;">${a.message || 'Alerte générée par le capteur.'}</span>
+      `;
+      
+      content.appendChild(header);
+      content.appendChild(message);
+      
+      item.appendChild(marker);
+      item.appendChild(content);
+      timeline.appendChild(item);
+    });
+
+    container.appendChild(timeline);
+  }
+
+  async function loadDashboard() {
+    const kpiDevices = document.getElementById('kpi-devices');
+    const kpiAlerts = document.getElementById('kpi-alerts');
+    const kpiCritical = document.getElementById('kpi-critical');
+    const kpiMajor = document.getElementById('kpi-major');
+
+    try {
+      const [devices, alerts] = await Promise.all([
+        apiGet(API_BASE + '/devices/'),
+        apiGet(API_BASE + '/alerts/')
+      ]);
+
+      if (!devices || !alerts) return;
+
+      const nbDevices = devices.length;
+      const nbAlerts = alerts.length;
+      const nbCritical = alerts.filter(a => a.level === 'critical').length;
+      const nbMajor = alerts.filter(a => a.level === 'major').length;
+
+      // KPIs avec animation
+      animateValue(kpiDevices, 0, nbDevices, 1000);
+      animateValue(kpiAlerts, 0, nbAlerts, 1000);
+      animateValue(kpiCritical, 0, nbCritical, 1000);
+      animateValue(kpiMajor, 0, nbMajor, 1000);
+
+      // Statut système
+      updateSystemStatus(nbAlerts, nbCritical, nbMajor);
+
+      // Devices récents
+      renderLatestDevices(devices);
+
+      // Activité alertes
+      const alertsSorted = alerts.slice().sort((a, b) => {
+        return new Date(b.created_at) - new Date(a.created_at);
+      });
+      renderAlertsTimeline(alertsSorted);
+
+    } catch (e) {
+      console.error('Erreur de chargement:', e);
+      document.getElementById('status-details').innerHTML = 
+        '❌ Erreur de chargement des données du dashboard. Vérifiez votre connexion.';
+    }
+  }
+
+  // Fonction pour animer les valeurs des KPIs
+  function animateValue(element, start, end, duration) {
+    let startTimestamp = null;
+    const step = (timestamp) => {
+      if (!startTimestamp) startTimestamp = timestamp;
+      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+      const value = Math.floor(progress * (end - start) + start);
+      element.textContent = value;
+      if (progress < 1) {
+        window.requestAnimationFrame(step);
+      }
+    };
+    window.requestAnimationFrame(step);
+  }
+
+  // Chargement initial
+  loadDashboard();
+
+  // Actualisation automatique toutes les 30 secondes
+  setInterval(loadDashboard, 30000);
+</script>
+{% endblock %}

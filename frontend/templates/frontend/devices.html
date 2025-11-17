@@ -1,0 +1,226 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Devices - Smart Security{% endblock %}
+{% block header_title %}Devices (ESP32){% endblock %}
+{% block header_subtitle %}Gestion des microcontrôleurs connectés au système{% endblock %}
+{% block header_actions %}
+<button class="btn-ghost" onclick="window.location.href='/dashboard/'">Retour Dashboard</button>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Nouveau device</div>
+      <div class="card-subtitle">Associez un ESP32 avec une clé API (esp32_key)</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <form id="device-form">
+      <div class="form-row">
+        <div>
+          <label class="small">Nom du device</label>
+          <input id="device-name" class="input" placeholder="ESP32 - Entrée principale" required>
+        </div>
+        <div>
+          <label class="small">Localisation</label>
+          <input id="device-location" class="input" placeholder="Entrée, Salon, etc.">
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label class="small">Clé API (esp32_key)</label>
+          <input id="device-key" class="input" placeholder="Laissez vide pour générer automatiquement">
+        </div>
+        <div>
+          <label class="small">Actif</label>
+          <select id="device-active" class="input">
+            <option value="true">Actif</option>
+            <option value="false">Inactif</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn">Enregistrer le device</button>
+      <p id="device-form-msg" class="small" style="margin-top:6px;"></p>
+    </form>
+  </div>
+</div>
+
+<div style="height:12px;"></div>
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Liste des devices</div>
+      <div class="card-subtitle">Devices actuellement enregistrés</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nom</th>
+            <th>Localisation</th>
+            <th>Clé API</th>
+            <th>Actif</th>
+            <th>Dernier contact</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="devices-table-body">
+          <tr><td colspan="7">Chargement...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+  const API_BASE = '/api';
+
+  function getToken() {
+    return localStorage.getItem('access_token');
+  }
+
+  async function apiGet(url) {
+    const token = getToken();
+    if (!token) { window.location.href = '/login/'; return; }
+    const resp = await fetch(url, {
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }
+    });
+    if (resp.status === 401) {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      window.location.href = '/login/';
+      return;
+    }
+    return resp.json();
+  }
+
+  async function apiPost(url, body) {
+    const token = getToken();
+    if (!token) { window.location.href = '/login/'; return; }
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (resp.status === 401) {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      window.location.href = '/login/';
+      return;
+    }
+    return resp.json();
+  }
+
+  async function apiDelete(url) {
+    const token = getToken();
+    if (!token) { window.location.href = '/login/'; return; }
+    const resp = await fetch(url, {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+    });
+    if (resp.status === 401) {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      window.location.href = '/login/';
+      return;
+    }
+    return resp;
+  }
+
+  function renderDevices(devices) {
+    const tbody = document.getElementById('devices-table-body');
+    tbody.innerHTML = '';
+    if (!devices || devices.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7">Aucun device enregistré.</td></tr>';
+      return;
+    }
+    devices.forEach(dev => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${dev.id}</td>
+        <td>${dev.name}</td>
+        <td>${dev.location || ''}</td>
+        <td><span class="small">${dev.esp32_key || ''}</span></td>
+        <td>${dev.is_active ? 'Oui' : 'Non'}</td>
+        <td><span class="small">${dev.last_seen || ''}</span></td>
+        <td>
+          <button class="btn-sm" data-delete="${dev.id}">Supprimer</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('button[data-delete]').forEach(btn => {
+      btn.addEventListener('click', async function() {
+        const id = this.getAttribute('data-delete');
+        if (!confirm('Supprimer le device #' + id + ' ?')) return;
+        await apiDelete(API_BASE + '/devices/' + id + '/');
+        loadDevices();
+      });
+    });
+  }
+
+  async function loadDevices() {
+    const tbody = document.getElementById('devices-table-body');
+    tbody.innerHTML = '<tr><td colspan="7">Chargement...</td></tr>';
+    try {
+      const data = await apiGet(API_BASE + '/devices/');
+      if (!data) return;
+      renderDevices(data);
+    } catch (e) {
+      console.error(e);
+      tbody.innerHTML = '<tr><td colspan="7">Erreur de chargement.</td></tr>';
+    }
+  }
+
+  const form = document.getElementById('device-form');
+  const msgEl = document.getElementById('device-form-msg');
+
+  form.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    msgEl.textContent = '';
+    const name = document.getElementById('device-name').value.trim();
+    const location = document.getElementById('device-location').value.trim();
+    let key = document.getElementById('device-key').value.trim();
+    const active = document.getElementById('device-active').value === 'true';
+
+    if (!name) {
+      msgEl.textContent = 'Le nom est obligatoire.';
+      msgEl.style.color = 'var(--danger)';
+      return;
+    }
+
+    if (!key) {
+      key = 'esp32-' + Date.now();
+    }
+
+    try {
+      await apiPost(API_BASE + '/devices/', {
+        name: name,
+        location: location,
+        esp32_key: key,
+        is_active: active,
+        owner: 1  // à adapter si tu gères plusieurs utilisateurs
+      });
+      msgEl.textContent = 'Device enregistré.';
+      msgEl.style.color = 'var(--success)';
+      form.reset();
+      loadDevices();
+    } catch (e) {
+      console.error(e);
+      msgEl.textContent = 'Erreur lors de l’enregistrement.';
+      msgEl.style.color = 'var(--danger)';
+    }
+  });
+
+  loadDevices();
+</script>
+{% endblock %}
