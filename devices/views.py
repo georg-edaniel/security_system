@@ -213,3 +213,11 @@ class DeviceViewSet(viewsets.ModelViewSet):
     queryset = Device.objects.all().order_by('id')
     serializer_class = DeviceSerializer
     permission_classes = [permissions.IsAuthenticated]  # pour le dashboard
+    
+    def get_queryset(self):
+        # L’utilisateur ne voit QUE ses devices
+        return Device.objects.filter(owner=self.request.user)
+
+    
+
+    

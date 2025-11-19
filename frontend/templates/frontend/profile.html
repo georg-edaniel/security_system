@@ -1,0 +1,48 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Mon profil - Smart Security{% endblock %}
+{% block header_title %}Mon profil{% endblock %}
+{% block header_subtitle %}Gérez vos informations personnelles{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:520px;margin:0 auto;">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Informations du compte</div>
+      <div class="card-subtitle">Modifiez vos données et enregistrez.</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <form method="POST">
+      {% csrf_token %}
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:0.8rem;">Prénom</label>
+        <input name="first_name" value="{{ user.first_name }}" style="width:100%;padding:7px;border-radius:8px;border:1px solid #1f2937;background:#020617;color:#e5e7eb;">
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:0.8rem;">Nom</label>
+        <input name="last_name" value="{{ user.last_name }}" style="width:100%;padding:7px;border-radius:8px;border:1px solid #1f2937;background:#020617;color:#e5e7eb;">
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:0.8rem;">Email (identifiant)</label>
+        <input type="email" name="email" value="{{ user.email }}" style="width:100%;padding:7px;border-radius:8px;border:1px solid #1f2937;background:#020617;color:#e5e7eb;">
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:0.8rem;">Adresse</label>
+        <input name="address" value="{{ profile.address }}" style="width:100%;padding:7px;border-radius:8px;border:1px solid #1f2937;background:#020617;color:#e5e7eb;">
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:0.8rem;">Date de naissance</label>
+        <input type="date" name="birthdate" value="{{ profile.birthdate|date:'Y-m-d' }}" style="width:100%;padding:7px;border-radius:8px;border:1px solid #1f2937;background:#020617;color:#e5e7eb;">
+      </div>
+
+      <button class="btn" type="submit">Enregistrer</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

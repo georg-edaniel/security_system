@@ -583,6 +583,12 @@
           <a href="/stats/" class="nav-link" data-nav="stats">
             <span class="dot"></span> Statistiques
           </a>
+          <a href="/profile/" class="nav-link" data-nav="profile">
+            <span class="dot"></span> Profil
+          </a>
+          <a href="/devices/add/" class="nav-link" data-nav="add_device">
+            <span class="dot"></span> + Device
+          </a>
         </div>
 
         <div class="nav-right">
@@ -627,6 +633,8 @@
         '/devices/': 'devices',
         '/alerts/': 'alerts',
         '/stats/': 'stats',
+        '/profile/': 'profile',
+        '/devices/add/': 'add_device',
       };
       const activeKey = navMap[path] || null;
       if (activeKey) {

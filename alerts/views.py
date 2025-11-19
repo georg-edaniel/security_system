@@ -112,3 +112,11 @@ class AlertViewSet(viewsets.ModelViewSet):
     queryset = Alert.objects.all().order_by('-created_at')
     serializer_class = AlertSerializer
     permission_classes = [permissions.IsAuthenticated]  # utilisé par le dashboard
+    
+    def get_queryset(self):
+        # n’afficher que les alertes liées aux devices de cet utilisateur
+        return Alert.objects.filter(device__owner=self.request.user).order_by('-created_at')
+    
+
+
+

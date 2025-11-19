@@ -1,0 +1,38 @@
+{% extends "frontend/base.html" %}
+
+{% block title %}Ajouter un device - Smart Security{% endblock %}
+{% block header_title %}Ajouter un nouvel appareil{% endblock %}
+{% block header_subtitle %}Associez un autre ESP32 à votre compte{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:520px;margin:0 auto;">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Nouveau device</div>
+      <div class="card-subtitle">Entrez les infos de votre ESP32.</div>
+    </div>
+  </div>
+  <div class="card-body">
+    <form method="POST">
+      {% csrf_token %}
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:0.8rem;">Nom du device</label>
+        <input name="name" placeholder="Ex: ESP32 Chambre" style="width:100%;padding:7px;border-radius:8px;border:1px solid #1f2937;background:#020617;color:#e5e7eb;">
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:0.8rem;">Localisation</label>
+        <input name="location" placeholder="Ex: Chambre, Salon..." style="width:100%;padding:7px;border-radius:8px;border:1px solid #1f2937;background:#020617;color:#e5e7eb;">
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:0.8rem;">Clé ESP32 (esp32_key)</label>
+        <input name="esp32_key" placeholder="Doit correspondre à DEVICE_KEY dans le code de l'ESP32" style="width:100%;padding:7px;border-radius:8px;border:1px solid #1f2937;background:#020617;color:#e5e7eb;">
+      </div>
+
+      <button class="btn" type="submit">Ajouter</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
